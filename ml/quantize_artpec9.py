@@ -70,7 +70,31 @@ def convert_to_artpec9_tflite(
     if not image_paths:
         raise RuntimeError(f"No calibration images found at {calibration_source}")
 
-    converter = tf.lite.TFLiteConverter.from_saved_model(str(saved_model_dir))
+    loaded = tf.saved_model.load(str(saved_model_dir))
+    sig_key = "serving_default" if "serving_default" in loaded.signatures else "serve"
+    sig = loaded.signatures[sig_key]
+    in_spec = sig.structured_input_signature[1]
+    first_tensor_spec = next(iter(in_spec.values()))
+    if first_tensor_spec.shape[0] == 1:
+        converter = tf.lite.TFLiteConverter.from_saved_model(str(saved_model_dir))
+    else:
+
+        @tf.function(
+            input_signature=[
+                tf.TensorSpec(
+                    shape=[1, INPUT_HEIGHT, INPUT_WIDTH, INPUT_CHANNELS],
+                    dtype=tf.float32,
+                    name="images",
+                )
+            ]
+        )
+        def static_serve(images: tf.Tensor) -> tf.Tensor:
+            return loaded.serve(images)
+
+        converter = tf.lite.TFLiteConverter.from_concrete_functions(
+            [static_serve.get_concrete_function()], loaded
+        )
+
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
     converter.representative_dataset = lambda: _representative_dataset_generator(image_paths)
     converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]

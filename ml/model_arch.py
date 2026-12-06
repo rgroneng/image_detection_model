@@ -13,6 +13,7 @@ def build_mobilenetv2_artpec9(
     alpha: float = 1.0,
     weights: str | None = "imagenet",
     dropout: float = 0.2,
+    batch_size: int | None = None,
 ) -> tuple[tf.keras.Model, tf.keras.Model]:
     """Build a MobileNetV2 classifier using only ARTPEC-9 DLPU-native head ops.
 
@@ -20,7 +21,7 @@ def build_mobilenetv2_artpec9(
     TFLite folds the [-1.0, 1.0] scale/zero-point directly into the input tensor
     so raw [0..255] camera RGB pixels can be fed without an in-graph Rescaling op.
     """
-    inputs = tf.keras.Input(shape=input_shape, name="images")
+    inputs = tf.keras.Input(shape=input_shape, batch_size=batch_size, name="images")
     backbone = tf.keras.applications.MobileNetV2(
         input_shape=input_shape,
         include_top=False,
@@ -47,13 +48,14 @@ def build_pool_convnet_artpec9(
     num_classes: int = len(CLASSES),
     input_shape: tuple[int, int, int] = (INPUT_HEIGHT, INPUT_WIDTH, INPUT_CHANNELS),
     dropout: float = 0.25,
+    batch_size: int | None = None,
 ) -> tuple[tf.keras.Model, None]:
     """Build a compact scratch CNN following Axis ARTPEC-9 DLPU optimization tips.
 
     Uses standard 3x3 Conv2D with stride 2, ReLU (optimal for DLPU zero-skipping),
     channel counts divisible by 16, and 7x7 AveragePooling2D.
     """
-    inputs = tf.keras.Input(shape=input_shape, name="images")
+    inputs = tf.keras.Input(shape=input_shape, batch_size=batch_size, name="images")
     x = inputs
     for idx, filters in enumerate((16, 32, 64, 96, 128), start=1):
         x = tf.keras.layers.Conv2D(
@@ -87,6 +89,7 @@ def build_model(
     alpha: float = 1.0,
     weights: str | None = "imagenet",
     dropout: float = 0.2,
+    batch_size: int | None = None,
 ) -> tuple[tf.keras.Model, tf.keras.Model | None]:
     """Construct the requested model architecture."""
     if backbone == "mobilenet_v2":
@@ -95,7 +98,10 @@ def build_model(
             alpha=alpha,
             weights=weights,
             dropout=dropout,
+            batch_size=batch_size,
         )
     if backbone == "pool_convnet":
-        return build_pool_convnet_artpec9(num_classes=num_classes, dropout=dropout)
+        return build_pool_convnet_artpec9(
+            num_classes=num_classes, dropout=dropout, batch_size=batch_size
+        )
     raise ValueError(f"Unsupported backbone {backbone!r}; choose 'mobilenet_v2' or 'pool_convnet'")

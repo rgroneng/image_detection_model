@@ -11,30 +11,10 @@ import tensorflow as tf
 from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.utils.class_weight import compute_class_weight
 
-from ml.config import CLASSES, INPUT_CHANNELS, INPUT_HEIGHT, INPUT_WIDTH
+from ml.config import CLASSES, INPUT_HEIGHT, INPUT_WIDTH
 from ml.model_arch import build_model
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
-
-
-class StaticBatchServingModule(tf.Module):
-    """SavedModel wrapper enforcing static [1, 224, 224, 3] input shape for ARTPEC-9."""
-
-    def __init__(self, model: tf.keras.Model) -> None:
-        super().__init__()
-        self.model = model
-
-    @tf.function(
-        input_signature=[
-            tf.TensorSpec(
-                shape=[1, INPUT_HEIGHT, INPUT_WIDTH, INPUT_CHANNELS],
-                dtype=tf.float32,
-                name="images",
-            )
-        ]
-    )
-    def __call__(self, images: tf.Tensor) -> dict[str, tf.Tensor]:
-        return {"probabilities": self.model(images, training=False)}
 
 
 def _augment_and_preprocess(image: tf.Tensor, label: tf.Tensor, training: bool) -> tuple:
@@ -237,14 +217,18 @@ def train(
     )
     cm = confusion_matrix(y_true, y_pred, labels=list(range(len(CLASSES)))).tolist()
 
-    # Export static-batch-1 SavedModel for ARTPEC-9 TFLite quantization
-    saved_model_dir = output_dir / "saved_model"
-    serving = StaticBatchServingModule(model)
-    tf.saved_model.save(
-        serving,
-        str(saved_model_dir),
-        signatures={"serving_default": serving.__call__.get_concrete_function()},
+    # Export static-batch-1 SavedModel via Keras 3 native exporter
+    static_model, _ = build_model(
+        backbone=backbone,
+        num_classes=len(CLASSES),
+        alpha=alpha,
+        weights=None,
+        batch_size=1,
     )
+    static_model.set_weights(model.get_weights())
+    static_model.save(output_dir / "static_model.keras")
+    saved_model_dir = output_dir / "saved_model"
+    static_model.export(str(saved_model_dir))
 
     (output_dir / "labels.txt").write_text("\n".join(CLASSES) + "\n")
     calib_files = _collect_calibration_images(train_dir, max_total=180)
