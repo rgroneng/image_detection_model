@@ -28,6 +28,9 @@ def validate_tflite_model(
     interpreter = tf.lite.Interpreter(
         model_path=str(tflite_path),
         experimental_preserve_all_tensors=False,
+        experimental_op_resolver_type=(
+            tf.lite.experimental.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES
+        ),
     )
     interpreter.allocate_tensors()
 
