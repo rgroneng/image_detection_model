@@ -76,8 +76,8 @@ static gboolean apply_param_idle(gpointer user_data) {
                msg->ctx->target_cfg->confidence_threshold_pct,
                msg->ctx->target_cfg->min_coverage_pct);
     }
-    free(msg->short_name);
-    free(msg->value);
+    g_free(msg->short_name);
+    g_free(msg->value);
     free(msg);
     return G_SOURCE_REMOVE;
 }
@@ -101,8 +101,8 @@ static void on_param_changed(const gchar* name, const gchar* value, gpointer use
         return;
     }
     msg->ctx        = ctx;
-    msg->short_name = strdup(short_name);
-    msg->value      = strdup(value ? value : "");
+    msg->short_name = g_strdup(short_name);
+    msg->value      = g_strdup(value ? value : "");
     g_idle_add(apply_param_idle, msg);
 }
 

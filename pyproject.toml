@@ -12,7 +12,7 @@ dependencies = [
 [project.optional-dependencies]
 train = [
     "tensorflow==2.19.0",
-    "numpy==1.26.4",
+    "numpy>=2.0.2,<2.2.0",
     "scikit-learn>=1.4.0",
     "requests>=2.31.0",
 ]

@@ -21,6 +21,7 @@
 #include "param_config.h"
 #include "pool_logic.h"
 #include "vdo-error.h"
+#include "vdo-map.h"
 #include "vdo-stream.h"
 #include "vdo-types.h"
 

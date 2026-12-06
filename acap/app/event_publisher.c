@@ -33,11 +33,10 @@ static void send_alert_internal(event_publisher_t* pub, bool active) {
         return;
     }
 
-    AXEvent* event = ax_event_new2(kvs, &error);
+    AXEvent* event = ax_event_new2(kvs, NULL);
     ax_event_key_value_set_free(kvs);
     if (!event) {
-        syslog(LOG_WARNING, "Failed creating alert AXEvent: %s", error->message);
-        g_clear_error(&error);
+        syslog(LOG_WARNING, "Failed creating alert AXEvent");
         return;
     }
 
@@ -82,9 +81,9 @@ static void declare_alert_event(event_publisher_t* pub) {
 
     ax_event_key_value_set_mark_as_data(kvs, "active", NULL, NULL);
     ax_event_key_value_set_add_nice_names(
-        kvs, "topic1", "tnsaxis", "Pool Snow & Ice Detector", NULL, NULL);
+        kvs, "topic1", "tnsaxis", NULL, "Pool Snow & Ice Detector", NULL);
     ax_event_key_value_set_add_nice_names(
-        kvs, "topic2", "tnsaxis", "Snow or Ice Detected", NULL, NULL);
+        kvs, "topic2", "tnsaxis", NULL, "Snow or Ice Detected", NULL);
     ax_event_key_value_set_add_nice_names(
         kvs, "active", NULL, "Snow or Ice Active", NULL, NULL);
 
@@ -126,7 +125,9 @@ static void declare_status_event(event_publisher_t* pub) {
     ax_event_key_value_set_mark_as_data(kvs, "coverage", NULL, NULL);
     ax_event_key_value_set_mark_as_data(kvs, "confidence", NULL, NULL);
     ax_event_key_value_set_add_nice_names(
-        kvs, "topic2", "tnsaxis", "Pool Surface Status", NULL, NULL);
+        kvs, "topic1", "tnsaxis", NULL, "Pool Snow & Ice Detector", NULL);
+    ax_event_key_value_set_add_nice_names(
+        kvs, "topic2", "tnsaxis", NULL, "Pool Surface Status", NULL);
 
     if (!ax_event_handler_declare(pub->handler,
                                   kvs,
@@ -205,11 +206,10 @@ void event_publisher_send_status(event_publisher_t* pub,
     ax_event_key_value_set_add_key_value(
         kvs, "confidence", NULL, &conf_val, AX_VALUE_TYPE_DOUBLE, NULL);
 
-    AXEvent* event = ax_event_new2(kvs, &error);
+    AXEvent* event = ax_event_new2(kvs, NULL);
     ax_event_key_value_set_free(kvs);
     if (!event) {
-        syslog(LOG_WARNING, "Failed creating status AXEvent: %s", error->message);
-        g_clear_error(&error);
+        syslog(LOG_WARNING, "Failed creating status AXEvent");
         return;
     }
 
