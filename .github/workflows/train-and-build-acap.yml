@@ -1,0 +1,156 @@
+name: Train Model & Build ACAP (.eap)
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      backbone:
+        description: "Model architecture (mobilenet_v2 or pool_convnet)"
+        required: false
+        default: "mobilenet_v2"
+        type: choice
+        options:
+          - mobilenet_v2
+          - pool_convnet
+      epochs:
+        description: "Stage 1 training epochs"
+        required: false
+        default: "6"
+        type: string
+      fine_tune_epochs:
+        description: "Stage 2 fine-tuning epochs (mobilenet_v2)"
+        required: false
+        default: "4"
+        type: string
+      synthetic_per_class:
+        description: "Synthetic pool tiles generated per class"
+        required: false
+        default: "300"
+        type: string
+      fetch_wikimedia:
+        description: "Fetch real CC/PD pool/ice/snow photos from Wikimedia Commons"
+        required: false
+        default: true
+        type: boolean
+      sdk_version:
+        description: "ACAP Native SDK version (12.11.0 for Ubuntu 24.04, 13.0.0 for Ubuntu 26.04)"
+        required: false
+        default: "12.11.0"
+        type: string
+      ubuntu_version:
+        description: "ACAP Native SDK base Ubuntu version"
+        required: false
+        default: "24.04"
+        type: string
+
+jobs:
+  train-and-quantize:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install ML dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate synthetic pool water/ice/snow dataset
+        run: |
+          python -m ml.synthetic_pool_data \
+            --output-dir data/pool_dataset \
+            --per-class "${{ inputs.synthetic_per_class || '300' }}" \
+            --seed 42
+
+      - name: Fetch real CC/PD water/ice/snow photos (best-effort)
+        if: ${{ inputs.fetch_wikimedia == true || github.event_name == 'push' }}
+        run: |
+          python -m ml.fetch_public_images \
+            --output-dir data/pool_dataset \
+            --max-per-class 30 \
+            --tiles-per-photo 3 \
+            --best-effort
+
+      - name: Train classifier and export static SavedModel
+        run: |
+          python -m ml.train \
+            --data-dir data/pool_dataset \
+            --output-dir build/train \
+            --backbone "${{ inputs.backbone || 'mobilenet_v2' }}" \
+            --epochs "${{ inputs.epochs || '6' }}" \
+            --fine-tune-epochs "${{ inputs.fine_tune_epochs || '4' }}" \
+            --batch-size 32
+
+      - name: Quantize model for AXIS ARTPEC-9 DLPU (per-channel uint8)
+        run: |
+          python -m ml.quantize_artpec9 \
+            --saved-model-dir build/train/saved_model \
+            --calibration-source build/train/calibration_manifest.json \
+            --output-tflite build/export/pool_snow_ice_artpec9.tflite \
+            --quant-method per_channel \
+            --quant-dtype uint8
+
+      - name: Audit ARTPEC-9 ops & validate quantized test accuracy
+        run: |
+          python -m ml.validate_tflite \
+            --tflite build/export/pool_snow_ice_artpec9.tflite \
+            --test-dir data/pool_dataset/test \
+            --min-accuracy 0.85 \
+            --report build/export/validation_report.json
+          cp build/train/labels.txt build/export/labels.txt
+          cp build/train/training_metrics.json build/export/training_metrics.json
+
+      - name: Upload trained ARTPEC-9 TFLite model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pool-snow-ice-tflite-model
+          path: build/export/
+
+  build-acap-eap:
+    needs: train-and-quantize
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download trained ARTPEC-9 TFLite model
+        uses: actions/download-artifact@v4
+        with:
+          name: pool-snow-ice-tflite-model
+          path: acap/model
+
+      - name: Build aarch64 ARTPEC-9 ACAP (.eap) via Axis ACAP Native SDK
+        run: |
+          docker build --platform=linux/amd64 \
+            --build-arg ARCH=aarch64 \
+            --build-arg CHIP=artpec9 \
+            --build-arg VERSION="${{ inputs.sdk_version || '12.11.0' }}" \
+            --build-arg UBUNTU_VERSION="${{ inputs.ubuntu_version || '24.04' }}" \
+            -t pool-snow-ice-acap:artpec9 acap
+
+      - name: Extract and verify .eap package
+        run: |
+          mkdir -p build/eap
+          cid=$(docker create --platform=linux/amd64 pool-snow-ice-acap:artpec9)
+          docker cp "$cid:/opt/app/." build/eap/
+          docker rm "$cid"
+          ls -lh build/eap/
+          eap_file=$(find build/eap -maxdepth 1 -name '*.eap' -print -quit)
+          test -n "$eap_file" && test -s "$eap_file"
+          mkdir -p build/release_bundle
+          cp "$eap_file" build/release_bundle/
+          cp acap/model/* build/release_bundle/
+          ls -lh build/release_bundle/
+
+      - name: Upload ready-to-install ACAP .eap + TFLite bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: pool-snow-ice-acap-artpec9-eap
+          path: build/release_bundle/

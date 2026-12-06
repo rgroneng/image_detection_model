@@ -1,0 +1,85 @@
+{
+    "schemaVersion": "2.2.0",
+    "resources": {
+        "linux": {
+            "user": {
+                "groups": ["video"]
+            }
+        },
+        "deepLearningProcessor": {
+            "enabled": true,
+            "required": true
+        }
+    },
+    "acapPackageConf": {
+        "setup": {
+            "friendlyName": "Pool Snow & Ice Detector (ARTPEC-9)",
+            "appName": "pool_snow_ice",
+            "vendor": "rgroneng",
+            "vendorId": "12345abcde",
+            "runOptions": "a9-dlpu-tflite model/pool_snow_ice_artpec9.tflite model/model_meta.txt",
+            "vendorUrl": "https://github.com/rgroneng/image_detection_model",
+            "runMode": "respawn",
+            "version": "1.0.0",
+            "compatibleOsVersions": [
+                {
+                    "max": "13"
+                }
+            ]
+        },
+        "configuration": {
+            "paramConfig": [
+                {
+                    "name": "RoiX",
+                    "default": "10",
+                    "type": "int:maxlen=2;min=0;max=95"
+                },
+                {
+                    "name": "RoiY",
+                    "default": "15",
+                    "type": "int:maxlen=2;min=0;max=95"
+                },
+                {
+                    "name": "RoiW",
+                    "default": "80",
+                    "type": "int:maxlen=3;min=5;max=100"
+                },
+                {
+                    "name": "RoiH",
+                    "default": "70",
+                    "type": "int:maxlen=3;min=5;max=100"
+                },
+                {
+                    "name": "GridSize",
+                    "default": "2",
+                    "type": "int:maxlen=1;min=1;max=4"
+                },
+                {
+                    "name": "ConfidenceThreshold",
+                    "default": "60",
+                    "type": "int:maxlen=2;min=10;max=99"
+                },
+                {
+                    "name": "MinCoveragePercent",
+                    "default": "15",
+                    "type": "int:maxlen=3;min=1;max=100"
+                },
+                {
+                    "name": "AlertConfirmFrames",
+                    "default": "3",
+                    "type": "int:maxlen=2;min=1;max=60"
+                },
+                {
+                    "name": "ClearConfirmFrames",
+                    "default": "5",
+                    "type": "int:maxlen=3;min=1;max=120"
+                },
+                {
+                    "name": "InferenceIntervalMs",
+                    "default": "2000",
+                    "type": "int:maxlen=5;min=200;max=60000"
+                }
+            ]
+        }
+    }
+}

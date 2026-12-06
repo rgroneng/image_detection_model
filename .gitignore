@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Datasets & Training Artifacts
+data/
+build/
+artifacts/
+*.tflite
+*.keras
+*.h5
+saved_model/
+
+# ACAP Build Outputs
+*.eap
+*.eap.signed
+*_LICENSE.txt
+acap/build/
+acap/model/*.tflite
+acap/model/model_meta.txt
+acap/model/model_metadata.json
+acap/app/debug/
+acap/app/*.o
+acap/app/pool_snow_ice
+acap/app/manifest.json
+acap/app/tmp*
+
+# OS / Editor
+.DS_Store
+*.swp
