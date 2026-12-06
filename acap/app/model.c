@@ -26,8 +26,9 @@ static int open_model_file(const char* model_file) {
         return fd;
     }
     if (errno == ENOENT && model_file[0] != '/') {
-        g_autofree gchar* pkg_path = g_build_filename(ACAP_PKG_DIR, model_file, NULL);
-        fd                         = open(pkg_path, O_RDONLY);
+        gchar* pkg_path = g_build_filename(ACAP_PKG_DIR, model_file, NULL);
+        fd              = open(pkg_path, O_RDONLY);
+        g_free(pkg_path);
         if (fd >= 0) {
             return fd;
         }

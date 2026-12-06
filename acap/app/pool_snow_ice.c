@@ -59,8 +59,10 @@ static bool load_model_quant_meta(const char* meta_path, pool_model_quant_t* qua
         return true;
     }
     if (meta_path && meta_path[0] != '/') {
-        g_autofree gchar* pkg_meta = g_build_filename(ACAP_PKG_DIR, meta_path, NULL);
-        if (pool_parse_model_meta_file(pkg_meta, quant)) {
+        gchar* pkg_meta = g_build_filename(ACAP_PKG_DIR, meta_path, NULL);
+        bool ok         = pool_parse_model_meta_file(pkg_meta, quant);
+        g_free(pkg_meta);
+        if (ok) {
             return true;
         }
     }
