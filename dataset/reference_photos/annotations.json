@@ -1,0 +1,156 @@
+{
+  "description": "Real enclosed water-tank ('pool') reference photos with disjoint train/val/test surface region annotations.",
+  "classes": [
+    "clear_water",
+    "ice",
+    "snow"
+  ],
+  "photos": [
+    {
+      "filename": "PXL_20261206_135140984.jpg",
+      "hatch_state": "closed",
+      "expected_hazard": false,
+      "eval_roi": {
+        "x_pct": 10,
+        "y_pct": 50,
+        "w_pct": 68,
+        "h_pct": 30,
+        "grid_size": 2
+      },
+      "regions": [
+        {
+          "split": "train",
+          "label": "clear_water",
+          "x_pct": 10,
+          "y_pct": 49,
+          "w_pct": 68,
+          "h_pct": 31,
+          "notes": "Straight-on clear dark tank water with blue baffle reflection, horizontal aluminum bar, and underwater metal square grating"
+        }
+      ]
+    },
+    {
+      "filename": "PXL_20261206_135200950.MP.jpg",
+      "hatch_state": "closed",
+      "expected_hazard": false,
+      "eval_roi": {
+        "x_pct": 18,
+        "y_pct": 73,
+        "w_pct": 50,
+        "h_pct": 22,
+        "grid_size": 2
+      },
+      "regions": [
+        {
+          "split": "train",
+          "label": "clear_water",
+          "x_pct": 18,
+          "y_pct": 72,
+          "w_pct": 52,
+          "h_pct": 24,
+          "notes": "Upper-angled clear dark tank water avoiding ceiling overhang, sleeve, blue tarp, and right springs/ramp"
+        }
+      ]
+    },
+    {
+      "filename": "PXL_20261206_135154205.jpg",
+      "hatch_state": "closed",
+      "expected_hazard": false,
+      "eval_roi": {
+        "x_pct": 6,
+        "y_pct": 54,
+        "w_pct": 36,
+        "h_pct": 34,
+        "grid_size": 2
+      },
+      "regions": [
+        {
+          "split": "val",
+          "label": "clear_water",
+          "x_pct": 4,
+          "y_pct": 52,
+          "w_pct": 48,
+          "h_pct": 20,
+          "notes": "Held-out angled clear water upper-mid surface with reflection and bar"
+        },
+        {
+          "split": "test",
+          "label": "clear_water",
+          "x_pct": 6,
+          "y_pct": 72,
+          "w_pct": 32,
+          "h_pct": 18,
+          "notes": "Held-out angled clear water lower-left underwater metal grating"
+        }
+      ]
+    },
+    {
+      "filename": "PXL_20261206_141525932.jpg",
+      "hatch_state": "open",
+      "expected_hazard": true,
+      "eval_roi": {
+        "x_pct": 10,
+        "y_pct": 50,
+        "w_pct": 78,
+        "h_pct": 33,
+        "grid_size": 2
+      },
+      "regions": [
+        {
+          "split": "train",
+          "label": "ice",
+          "x_pct": 6,
+          "y_pct": 49,
+          "w_pct": 40,
+          "h_pct": 34,
+          "notes": "Left-half chunky wet ice/slush floating in dark tank water"
+        },
+        {
+          "split": "train",
+          "label": "ice",
+          "x_pct": 46,
+          "y_pct": 66,
+          "w_pct": 18,
+          "h_pct": 17,
+          "notes": "Center-front granular translucent ice/slush"
+        },
+        {
+          "split": "val",
+          "label": "ice",
+          "x_pct": 46,
+          "y_pct": 49,
+          "w_pct": 20,
+          "h_pct": 17,
+          "notes": "Disjoint center-back wet ice/slush bordering dark open water"
+        },
+        {
+          "split": "test",
+          "label": "ice",
+          "x_pct": 66,
+          "y_pct": 49,
+          "w_pct": 26,
+          "h_pct": 17,
+          "notes": "Disjoint right-back chunky ice and wet cracks"
+        },
+        {
+          "split": "train",
+          "label": "snow",
+          "x_pct": 64,
+          "y_pct": 66,
+          "w_pct": 20,
+          "h_pct": 18,
+          "notes": "Thick piled snow mound center-left"
+        },
+        {
+          "split": "val",
+          "label": "snow",
+          "x_pct": 84,
+          "y_pct": 66,
+          "w_pct": 14,
+          "h_pct": 18,
+          "notes": "Disjoint right edge of piled snow mound"
+        }
+      ]
+    }
+  ]
+}

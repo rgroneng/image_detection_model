@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import tensorflow as tf
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from ml.config import CLASSES, ROI, compute_tile_crops
 
@@ -51,7 +52,7 @@ def evaluate_pool_image(
     out_zp = int(out_q["zero_points"][0]) if len(out_q["zero_points"]) else 0
 
     with Image.open(image_path) as img:
-        rgb = img.convert("RGB")
+        rgb = ImageOps.exif_transpose(img).convert("RGB")
 
     crops = compute_tile_crops(rgb.width, rgb.height, roi)
     tile_results: list[dict[str, object]] = []
@@ -144,18 +145,104 @@ def evaluate_pool_image(
     }
 
 
+def evaluate_reference_manifest(
+    tflite_path: Path,
+    manifest_path: Path,
+    conf_threshold: float = 0.60,
+    min_coverage_pct: int = 15,
+    overlay_dir: Path | None = None,
+    report_out: Path | None = None,
+) -> dict[str, object]:
+    """Verify quantized TFLite predictions against every entry in a reference annotations.json."""
+    manifest = json.loads(manifest_path.read_text())
+    ref_root = manifest_path.parent
+    results: list[dict[str, object]] = []
+    all_passed = True
+
+    for entry in manifest.get("photos", []):
+        fn = str(entry["filename"])
+        img_path = ref_root / fn
+        roi_cfg = entry["eval_roi"]
+        roi = ROI(
+            x_pct=int(roi_cfg["x_pct"]),
+            y_pct=int(roi_cfg["y_pct"]),
+            w_pct=int(roi_cfg["w_pct"]),
+            h_pct=int(roi_cfg["h_pct"]),
+            grid_size=int(roi_cfg.get("grid_size", 2)),
+        )
+        overlay_path = (overlay_dir / f"{img_path.stem}_overlay.png") if overlay_dir else None
+        res = evaluate_pool_image(
+            tflite_path=tflite_path,
+            image_path=img_path,
+            roi=roi,
+            conf_threshold=conf_threshold,
+            min_coverage_pct=min_coverage_pct,
+            overlay_out=overlay_path,
+        )
+        expected_hazard = bool(entry["expected_hazard"])
+        matched = bool(res["snow_or_ice_detected"]) == expected_hazard
+        if not matched:
+            all_passed = False
+
+        results.append(
+            {
+                "filename": fn,
+                "hatch_state": entry.get("hatch_state", ""),
+                "expected_hazard": expected_hazard,
+                "snow_or_ice_detected": res["snow_or_ice_detected"],
+                "matched": matched,
+                "dominant_surface": res["dominant_surface"],
+                "coverage_pct": res["coverage_pct"],
+                "best_hazard_confidence": res["best_hazard_confidence"],
+                "eval_roi": roi_cfg,
+                "tiles": res["tiles"],
+            }
+        )
+
+    summary: dict[str, object] = {
+        "tflite_path": str(tflite_path),
+        "manifest_path": str(manifest_path),
+        "all_passed": all_passed,
+        "photos_evaluated": len(results),
+        "results": results,
+    }
+    if report_out is not None:
+        report_out.parent.mkdir(parents=True, exist_ok=True)
+        report_out.write_text(json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Evaluate quantized pool snow/ice .tflite model on a camera image."
+        description="Evaluate quantized pool snow/ice .tflite model on local or reference photos."
     )
     parser.add_argument("--tflite", type=Path, required=True)
-    parser.add_argument("--image", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--image", type=Path)
+    source.add_argument("--reference-manifest", type=Path)
     parser.add_argument("--roi", type=str, default="10,15,80,70", help="x_pct,y_pct,w_pct,h_pct")
     parser.add_argument("--grid", type=int, default=2, choices=[1, 2, 3, 4])
     parser.add_argument("--conf-threshold", type=float, default=0.60)
     parser.add_argument("--min-coverage-pct", type=int, default=15)
     parser.add_argument("--overlay-out", type=Path, default=None)
+    parser.add_argument("--overlay-dir", type=Path, default=None)
+    parser.add_argument("--report-out", type=Path, default=None)
+    parser.add_argument("--assert-expected", action="store_true")
     args = parser.parse_args()
+
+    if args.reference_manifest is not None:
+        summary = evaluate_reference_manifest(
+            tflite_path=args.tflite,
+            manifest_path=args.reference_manifest,
+            conf_threshold=args.conf_threshold,
+            min_coverage_pct=args.min_coverage_pct,
+            overlay_dir=args.overlay_dir,
+            report_out=args.report_out,
+        )
+        print(json.dumps(summary, indent=2))
+        if args.assert_expected and not summary["all_passed"]:
+            sys.exit(1)
+        return
 
     roi = parse_roi_arg(args.roi, args.grid)
     summary = evaluate_pool_image(

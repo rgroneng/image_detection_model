@@ -16,12 +16,12 @@ on:
       epochs:
         description: "Stage 1 training epochs"
         required: false
-        default: "6"
+        default: "8"
         type: string
       fine_tune_epochs:
         description: "Stage 2 fine-tuning epochs (mobilenet_v2)"
         required: false
-        default: "4"
+        default: "6"
         type: string
       synthetic_per_class:
         description: "Synthetic pool tiles generated per class"
@@ -69,12 +69,19 @@ jobs:
             --per-class "${{ inputs.synthetic_per_class || '300' }}" \
             --seed 42
 
+      - name: Extract & augment real tank reference photo tiles
+        run: |
+          python -m ml.prepare_reference_data \
+            --reference-dir dataset/reference_photos \
+            --output-dir data/pool_dataset \
+            --seed 42
+
       - name: Fetch real CC/PD water/ice/snow photos (best-effort)
         if: ${{ inputs.fetch_wikimedia == true || github.event_name == 'push' }}
         run: |
           python -m ml.fetch_public_images \
             --output-dir data/pool_dataset \
-            --max-per-class 30 \
+            --max-per-class 25 \
             --tiles-per-photo 3 \
             --best-effort
 
@@ -84,8 +91,8 @@ jobs:
             --data-dir data/pool_dataset \
             --output-dir build/train \
             --backbone "${{ inputs.backbone || 'mobilenet_v2' }}" \
-            --epochs "${{ inputs.epochs || '6' }}" \
-            --fine-tune-epochs "${{ inputs.fine_tune_epochs || '4' }}" \
+            --epochs "${{ inputs.epochs || '8' }}" \
+            --fine-tune-epochs "${{ inputs.fine_tune_epochs || '6' }}" \
             --batch-size 32
 
       - name: Quantize model for AXIS ARTPEC-9 DLPU (per-channel uint8)
@@ -107,11 +114,26 @@ jobs:
           cp build/train/labels.txt build/export/labels.txt
           cp build/train/training_metrics.json build/export/training_metrics.json
 
+      - name: Verify quantized TFLite on real tank reference photos
+        run: |
+          python -m ml.evaluate_image \
+            --tflite build/export/pool_snow_ice_artpec9.tflite \
+            --reference-manifest dataset/reference_photos/annotations.json \
+            --overlay-dir build/reference_overlays \
+            --report-out build/export/reference_eval_report.json \
+            --assert-expected
+
       - name: Upload trained ARTPEC-9 TFLite model artifact
         uses: actions/upload-artifact@v4
         with:
           name: pool-snow-ice-tflite-model
           path: build/export/
+
+      - name: Upload reference photo verification overlays
+        uses: actions/upload-artifact@v4
+        with:
+          name: pool-snow-ice-reference-overlays
+          path: build/reference_overlays/
 
   build-acap-eap:
     needs: train-and-quantize

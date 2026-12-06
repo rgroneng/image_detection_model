@@ -22,8 +22,12 @@ def _augment_and_preprocess(image: tf.Tensor, label: tf.Tensor, training: bool) 
     if training:
         img = tf.image.random_flip_left_right(img)
         img = tf.image.random_flip_up_down(img)
-        img = tf.image.random_brightness(img, max_delta=24.0)
-        img = tf.image.random_contrast(img, lower=0.82, upper=1.18)
+        r_gain = tf.random.uniform((), 0.86, 1.14)
+        g_gain = tf.random.uniform((), 0.93, 1.07)
+        b_gain = tf.random.uniform((), 0.86, 1.14)
+        img = img * tf.stack([r_gain, g_gain, b_gain])
+        img = tf.image.random_brightness(img, max_delta=28.0)
+        img = tf.image.random_contrast(img, lower=0.80, upper=1.22)
         img = tf.image.random_saturation(img, lower=0.75, upper=1.25)
 
         # Randomly convert 15% of frames to grayscale to reinforce OptimizedIR night robustness
@@ -59,6 +63,15 @@ def _load_split(split_dir: Path, batch_size: int, training: bool, seed: int) -> 
     return ds.prefetch(tf.data.AUTOTUNE)
 
 
+def _sample_even(files: list[str], limit: int) -> list[str]:
+    if limit <= 0 or not files:
+        return []
+    if len(files) <= limit:
+        return list(files)
+    indices = np.linspace(0, len(files) - 1, limit, dtype=int)
+    return [files[int(i)] for i in indices]
+
+
 def _collect_calibration_images(train_dir: Path, max_total: int = 180) -> list[str]:
     per_class = max(1, max_total // len(CLASSES))
     selected: list[str] = []
@@ -71,10 +84,16 @@ def _collect_calibration_images(train_dir: Path, max_total: int = 180) -> list[s
             for p in sorted(cls_dir.rglob("*"))
             if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES
         ]
-        if len(files) > per_class:
-            indices = np.linspace(0, len(files) - 1, per_class, dtype=int)
-            files = [files[int(i)] for i in indices]
-        selected.extend(files)
+        ref_files = [f for f in files if Path(f).stem.startswith("ref_")]
+        other_files = [f for f in files if not Path(f).stem.startswith("ref_")]
+
+        chosen_ref = _sample_even(ref_files, per_class // 2)
+        chosen_other = _sample_even(other_files, per_class - len(chosen_ref))
+        picked = chosen_ref + chosen_other
+        if len(picked) < per_class and len(ref_files) > len(chosen_ref):
+            extra_ref = [f for f in ref_files if f not in chosen_ref]
+            picked.extend(_sample_even(extra_ref, per_class - len(picked)))
+        selected.extend(picked)
     return selected
 
 

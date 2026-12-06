@@ -28,20 +28,22 @@ USER_AGENT = "AxisPoolSnowIceDetector/1.0 (https://github.com/rgroneng/image_det
 
 CLASS_QUERIES: dict[str, tuple[str, ...]] = {
     "clear_water": (
+        "dark water surface ripples",
+        "still dark water reflection",
         "swimming pool water ripples",
-        "empty outdoor swimming pool",
-        "swimming pool water surface",
+        "water surface dark reflection",
     ),
     "ice": (
-        "frozen swimming pool ice",
+        "brash ice water",
+        "slush ice on water",
+        "floating ice water surface",
         "ice on pond water cracks",
         "thin ice water surface",
-        "lake ice fractures",
     ),
     "snow": (
-        "snow covered swimming pool",
-        "snow on frozen lake",
+        "snow pile winter",
         "fresh snow surface texture",
+        "wet snow slush",
         "snow drifts winter",
     ),
 }
